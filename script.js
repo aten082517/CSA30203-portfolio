@@ -1,0 +1,418 @@
+
+// SECTION E - COMPETENCY FILTERS
+
+document.addEventListener("DOMContentLoaded", () => {
+
+    const filterButtons = document.querySelectorAll(".competency-filter");
+    const skillRows = document.querySelectorAll(".skill-row");
+    const categoryRows = document.querySelectorAll(".category-row");
+
+    filterButtons.forEach(button => {
+
+        button.addEventListener("click", () => {
+
+            const selectedCategory = button.dataset.filter;
+
+            // Update active button
+            filterButtons.forEach(btn => btn.classList.remove("active"));
+            button.classList.add("active");
+
+            // Show or hide skill rows
+            skillRows.forEach(row => {
+                const category = row.dataset.category;
+
+                row.style.display =
+                    selectedCategory === "all" ||
+                    category === selectedCategory
+                    ? ""
+                    : "none";
+            });
+
+            // Show or hide category headings
+            categoryRows.forEach(row => {
+                const category = row.dataset.category;
+
+                row.style.display =
+                    selectedCategory === "all" ||
+                    category === selectedCategory
+                    ? ""
+                    : "none";
+            });
+
+        });
+
+    });
+
+});
+
+document.addEventListener("DOMContentLoaded", () => {
+
+    const skillRows = document.querySelectorAll(".skill-row");
+
+    skillRows.forEach((row, index) => {
+
+        const firstCell = row.cells[0];
+        const evidence = row.cells[2].innerText.trim();
+        const improvement = row.cells[3].innerText.trim();
+
+        // Create expand button
+        const button = document.createElement("button");
+
+        button.className = "skill-detail-button";
+        button.innerHTML = "+ View Details";
+        button.type = "button";
+        button.setAttribute("aria-expanded", "false");
+
+        firstCell.appendChild(button);
+
+        // Create expandable detail row
+        const detailRow = document.createElement("tr");
+
+        detailRow.className = "skill-detail-row";
+        detailRow.hidden = true;
+
+        detailRow.innerHTML = `
+            <td colspan="4">
+                <div class="skill-detail-content">
+
+                    <div>
+                        <h4>Practical Evidence</h4>
+                        <p>${escapeHTML(evidence)}</p>
+                    </div>
+
+                    <div>
+                        <h4>Development Focus</h4>
+                        <p>${escapeHTML(improvement)}</p>
+                    </div>
+
+                </div>
+            </td>
+        `;
+
+        row.after(detailRow);
+
+        // Toggle details
+        button.addEventListener("click", () => {
+
+            const isExpanded = !detailRow.hidden;
+
+            detailRow.hidden = isExpanded;
+
+            button.innerHTML = isExpanded
+                ? "+ View Details"
+                : "− Hide Details";
+
+            button.setAttribute(
+                "aria-expanded",
+                String(!isExpanded)
+            );
+
+        });
+
+    });
+
+    // Safely display text inside generated HTML
+    function escapeHTML(text) {
+        return text.replace(/[&<>"']/g, char => ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#039;"
+        })[char]);
+    }
+
+});
+
+
+// =========================================
+// SECTION F - DEVELOPMENT PLAN FILTERS
+// =========================================
+
+document.addEventListener("DOMContentLoaded", () => {
+
+    const planFilters = document.querySelectorAll(".plan-filter");
+    const developmentRows = document.querySelectorAll(".development-row");
+
+    planFilters.forEach((filter) => {
+
+        filter.addEventListener("click", () => {
+
+            // Remove active state from all filters
+            planFilters.forEach((button) => {
+                button.classList.remove("active");
+            });
+
+            // Activate selected filter
+            filter.classList.add("active");
+
+            const selectedPhase = filter.dataset.phase;
+
+            // Show or hide table rows
+            developmentRows.forEach((row) => {
+
+                const rowPhases = row.dataset.phase.split(" ");
+
+                if (
+                    selectedPhase === "all" ||
+                    rowPhases.includes(selectedPhase)
+                ) {
+                    row.classList.remove("hidden");
+                } else {
+                    row.classList.add("hidden");
+                }
+
+            });
+
+        });
+
+    });
+
+});
+
+
+
+/* =========================================================
+   UI ENHANCEMENTS  (navigation, background, reveal, helpers)
+   ========================================================= */
+document.documentElement.classList.add("js");
+
+document.addEventListener("DOMContentLoaded", () => {
+
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    /* ---------- NAVIGATION: scroll-spy, progress bar, mobile menu ---------- */
+    const nav = document.getElementById("nav");
+    const navLinks = document.getElementById("nav-links");
+    const toggle = document.querySelector(".nav-toggle");
+    const bar = document.getElementById("progress-bar");
+    const toTop = document.getElementById("to-top");
+    const linkEls = [...navLinks.querySelectorAll("a")];
+    const targets = linkEls
+        .map(a => document.querySelector(a.getAttribute("href")))
+        .filter(Boolean);
+
+    function closeMenu() {
+        navLinks.classList.remove("open");
+        toggle.setAttribute("aria-expanded", "false");
+    }
+
+    toggle.addEventListener("click", () => {
+        const open = navLinks.classList.toggle("open");
+        toggle.setAttribute("aria-expanded", String(open));
+    });
+    linkEls.forEach(a => a.addEventListener("click", closeMenu));
+    document.addEventListener("keydown", e => { if (e.key === "Escape") closeMenu(); });
+
+    function onScroll() {
+        const y = window.scrollY;
+        const max = document.documentElement.scrollHeight - window.innerHeight;
+        bar.style.width = (max > 0 ? (y / max) * 100 : 0) + "%";
+        nav.classList.toggle("scrolled", y > 20);
+        toTop.classList.toggle("show", y > 700);
+
+        // active section = last one whose top has passed the nav
+        let current = null;
+        targets.forEach(t => {
+            if (t.getBoundingClientRect().top <= 140) current = t;
+        });
+        linkEls.forEach(a => {
+            a.classList.toggle("active", current && a.getAttribute("href") === "#" + current.id);
+        });
+    }
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    onScroll();
+
+    toTop.addEventListener("click", () => window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" }));
+
+    /* ---------- CURSOR GLOW + CARD SPOTLIGHT ---------- */
+    const glow = document.querySelector(".bg-glow");
+    const spotlight = ".card, .career-info-card, .future-info-card, .project-mini-card, .practice-card, " +
+        ".readiness-card, .phase-card, .leadership-card, .certification-card, .reflection-card, .overview-card";
+
+    document.addEventListener("pointermove", e => {
+        glow.style.setProperty("--gx", e.clientX + "px");
+        glow.style.setProperty("--gy", e.clientY + "px");
+        const card = e.target.closest && e.target.closest(spotlight);
+        if (card) {
+            const r = card.getBoundingClientRect();
+            card.style.setProperty("--mx", (e.clientX - r.left) + "px");
+            card.style.setProperty("--my", (e.clientY - r.top) + "px");
+        }
+    }, { passive: true });
+
+    /* ---------- SCROLL REVEAL ---------- */
+    const revealEls = document.querySelectorAll(".pg > section > *, .pg > .sec:not(.hero) .max > *");
+    if ("IntersectionObserver" in window && !reduceMotion) {
+        const io = new IntersectionObserver(entries => {
+            entries.forEach(en => {
+                if (en.isIntersecting) {
+                    en.target.classList.add("in");
+                    io.unobserve(en.target);
+                }
+            });
+        }, { threshold: 0.06, rootMargin: "0px 0px -40px 0px" });
+        revealEls.forEach(el => { el.classList.add("reveal"); io.observe(el); });
+    }
+
+    /* ---------- CAREER CARDS: open one at a time ---------- */
+    const careerCards = document.querySelectorAll(".career-card");
+    careerCards.forEach(card => {
+        card.addEventListener("toggle", () => {
+            if (!card.open) return;
+            careerCards.forEach(o => { if (o !== card) o.open = false; });
+            setTimeout(() => {
+                const top = card.getBoundingClientRect().top + window.scrollY - 84;
+                window.scrollTo({ top, behavior: reduceMotion ? "auto" : "smooth" });
+            }, 60);
+        });
+    });
+
+    /* ---------- EXPAND / COLLAPSE ALL ---------- */
+    document.querySelectorAll(
+        ".career-accordion-grid, .future-accordion-grid, .project-compact-grid, .reflection-grid"
+    ).forEach(grid => {
+        const items = grid.querySelectorAll(":scope > details, :scope > article details");
+        if (items.length < 2) return;
+        const wrap = document.createElement("div");
+        wrap.className = "toolbar";
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "toggle-all";
+        btn.textContent = "+ Expand all";
+        btn.addEventListener("click", () => {
+            const anyClosed = [...items].some(d => !d.open);
+            items.forEach(d => { d.open = anyClosed; });
+            btn.textContent = anyClosed ? "− Collapse all" : "+ Expand all";
+        });
+        wrap.appendChild(btn);
+        grid.parentNode.insertBefore(wrap, grid);
+    });
+
+    /* ---------- TABLES: add labels so they stack nicely on phones ---------- */
+    document.querySelectorAll(".competency-table, .development-table").forEach(table => {
+        const heads = [...table.querySelectorAll("thead th")].map(th => th.textContent.trim());
+        table.querySelectorAll("tbody tr").forEach(tr => {
+            if (tr.classList.contains("category-row")) return;
+            [...tr.cells].forEach((td, i) => { if (heads[i]) td.setAttribute("data-label", heads[i]); });
+        });
+    });
+
+    /* ---------- INTERACTIVE BACKGROUND (particle network) ---------- */
+    const canvas = document.getElementById("bg");
+    const ctx = canvas.getContext("2d");
+    let W = 0, H = 0, dpr = 1, nodes = [], rafId = null;
+    const mouse = { x: -9999, y: -9999, active: false };
+    const LINK = 135, MOUSE_R = 170;
+
+    function size() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        W = window.innerWidth;
+        H = window.innerHeight;
+        canvas.width = W * dpr;
+        canvas.height = H * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const count = Math.min(Math.round((W * H) / (W < 700 ? 16000 : 15000)), 110);
+        nodes = Array.from({ length: count }, () => ({
+            x: Math.random() * W,
+            y: Math.random() * H,
+            vx: (Math.random() - 0.5) * 0.35,
+            vy: (Math.random() - 0.5) * 0.35,
+            r: Math.random() * 1.6 + 0.8,
+            z: Math.random() * 0.6 + 0.4          // depth (parallax on scroll)
+        }));
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, W, H);
+        const sy = window.scrollY;
+
+        for (const n of nodes) {
+            n.x += n.vx;
+            n.y += n.vy;
+            if (n.x < -20) n.x = W + 20; else if (n.x > W + 20) n.x = -20;
+            if (n.y < -20) n.y = H + 20; else if (n.y > H + 20) n.y = -20;
+
+            // parallax position (wraps vertically)
+            n.px = n.x;
+            n.py = (((n.y - sy * 0.18 * n.z) % H) + H) % H;
+
+            // gentle push away from the cursor
+            if (mouse.active) {
+                const dx = n.px - mouse.x, dy = n.py - mouse.y;
+                const d2 = dx * dx + dy * dy;
+                if (d2 < MOUSE_R * MOUSE_R && d2 > 1) {
+                    const d = Math.sqrt(d2), f = (1 - d / MOUSE_R) * 1.6;
+                    n.x += (dx / d) * f;
+                    n.y += (dy / d) * f;
+                }
+            }
+        }
+
+        // links between nodes
+        for (let i = 0; i < nodes.length; i++) {
+            const a = nodes[i];
+            for (let j = i + 1; j < nodes.length; j++) {
+                const b = nodes[j];
+                const dx = a.px - b.px, dy = a.py - b.py;
+                const d2 = dx * dx + dy * dy;
+                if (d2 < LINK * LINK) {
+                    const o = (1 - Math.sqrt(d2) / LINK) * 0.22;
+                    ctx.strokeStyle = "rgba(52,211,153," + o.toFixed(3) + ")";
+                    ctx.lineWidth = 1;
+                    ctx.beginPath(); ctx.moveTo(a.px, a.py); ctx.lineTo(b.px, b.py); ctx.stroke();
+                }
+            }
+            // links to cursor
+            if (mouse.active) {
+                const dx = a.px - mouse.x, dy = a.py - mouse.y;
+                const d2 = dx * dx + dy * dy;
+                if (d2 < (MOUSE_R * 1.5) * (MOUSE_R * 1.5)) {
+                    const o = (1 - Math.sqrt(d2) / (MOUSE_R * 1.5)) * 0.5;
+                    ctx.strokeStyle = "rgba(110,231,183," + o.toFixed(3) + ")";
+                    ctx.beginPath(); ctx.moveTo(a.px, a.py); ctx.lineTo(mouse.x, mouse.y); ctx.stroke();
+                }
+            }
+        }
+
+        // dots
+        for (const n of nodes) {
+            ctx.fillStyle = "rgba(52,211,153," + (0.35 + n.z * 0.45).toFixed(2) + ")";
+            ctx.beginPath(); ctx.arc(n.px, n.py, n.r, 0, Math.PI * 2); ctx.fill();
+        }
+
+        rafId = requestAnimationFrame(draw);
+    }
+
+    function start() {
+        if (rafId) cancelAnimationFrame(rafId);
+        size();
+        if (reduceMotion) { draw(); cancelAnimationFrame(rafId); rafId = null; return; }
+        draw();
+    }
+
+    window.addEventListener("pointermove", e => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.active = true; }, { passive: true });
+    document.addEventListener("pointerleave", () => { mouse.active = false; });
+    window.addEventListener("blur", () => { mouse.active = false; });
+    // tap = small burst of motion on touch devices
+    window.addEventListener("pointerdown", e => {
+        nodes.forEach(n => {
+            const dx = n.px - e.clientX, dy = n.py - e.clientY, d = Math.hypot(dx, dy);
+            if (d < 220 && d > 1) { n.vx += (dx / d) * 1.2; n.vy += (dy / d) * 1.2; }
+        });
+    }, { passive: true });
+    // keep drift speed from exploding after bursts
+    setInterval(() => nodes.forEach(n => { n.vx *= 0.94; n.vy *= 0.94;
+        if (Math.abs(n.vx) < 0.08) n.vx += (Math.random() - 0.5) * 0.12;
+        if (Math.abs(n.vy) < 0.08) n.vy += (Math.random() - 0.5) * 0.12; }), 400);
+
+    let resizeT;
+    window.addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(start, 200); });
+    document.addEventListener("visibilitychange", () => {
+        if (document.hidden) { cancelAnimationFrame(rafId); rafId = null; }
+        else if (!reduceMotion && !rafId) draw();
+    });
+
+    start();
+});
