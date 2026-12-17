@@ -1,4 +1,3 @@
-
 // SECTION E - COMPETENCY FILTERS
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -242,6 +241,119 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }, { passive: true });
 
+
+    /* ---------- TABS + NESTED "READ MORE" (Section C & Section D) ---------- */
+    function nestExtras(sec) {
+        // expand-dalam-expand: first block stays visible, the rest sits in a nested "Read more"
+        sec.querySelectorAll(".accordion-content, .future-card-content, .project-hidden-content").forEach(box => {
+            const kids = [...box.children];
+            if (kids.length < 2) return;
+            const nested = document.createElement("details");
+            nested.className = "nested";
+            nested.innerHTML = '<summary><span class="more-txt">Read more</span><span class="less-txt">Show less</span></summary>';
+            const body = document.createElement("div");
+            body.className = "nested-body";
+            kids.slice(1).forEach(k => body.appendChild(k));
+            nested.appendChild(body);
+            box.appendChild(nested);
+        });
+    }
+
+    function makeTabs(sec, paneSelector, prefix, fixedNames) {
+        const panes = [...sec.querySelectorAll(":scope > " + paneSelector)];
+        if (panes.length < 2) return;
+
+        const wrap = document.createElement("div");
+        wrap.className = "c-tabs";
+        const list = document.createElement("div");
+        list.className = "c-tablist";
+        list.style.setProperty("--n", panes.length);
+        list.setAttribute("role", "tablist");
+        const count = document.createElement("div");
+        count.className = "c-count";
+        const body = document.createElement("div");
+        body.className = "c-panes";
+        panes[0].before(wrap);
+        wrap.append(list, count, body);
+
+        const tabs = [], names = [];
+        panes.forEach((pane, i) => {
+            const labelEl = pane.querySelector(".section-label, .section-eyebrow");
+            const parts = ((labelEl && labelEl.textContent) || "").split("/").map(t => t.trim());
+            const num = String(i + 1).padStart(2, "0");
+            let name = fixedNames ? fixedNames[i] : (parts[1] || (pane.querySelector("h3") || {}).textContent || "");
+            names.push(name);
+
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "c-tab";
+            btn.setAttribute("role", "tab");
+            btn.id = prefix + "-tab-" + i;
+            btn.setAttribute("aria-controls", prefix + "-pane-" + i);
+            btn.innerHTML = '<span class="c-num">' + num + '</span><span class="c-name">' + name + '</span>';
+            list.appendChild(btn);
+            tabs.push(btn);
+
+            pane.classList.add("c-pane");
+            pane.id = prefix + "-pane-" + i;
+            pane.setAttribute("role", "tabpanel");
+            pane.setAttribute("aria-labelledby", btn.id);
+            body.appendChild(pane);
+        });
+
+        const pretty = t => (t || "").toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase());
+        panes.forEach((pane, i) => {
+            const nav = document.createElement("div");
+            nav.className = "c-nav";
+            nav.innerHTML =
+                '<button type="button" class="c-btn" data-go="' + (i - 1) + '"' + (i === 0 ? " hidden" : "") + '>← Previous</button>' +
+                '<button type="button" class="c-btn" data-go="' + (i + 1) + '"' + (i === panes.length - 1 ? " hidden" : "") + '>Next: ' +
+                pretty(names[i + 1]) + ' →</button>';
+            pane.appendChild(nav);
+        });
+
+        function activate(i, scroll) {
+            tabs.forEach((t, k) => {
+                const on = k === i;
+                t.setAttribute("aria-selected", String(on));
+                t.tabIndex = on ? 0 : -1;
+                panes[k].hidden = !on;
+            });
+            count.innerHTML = 'Section<b>' + (i + 1) + '</b>/ ' + panes.length;
+            const t = tabs[i];
+            list.scrollTo({ left: t.offsetLeft - (list.clientWidth - t.clientWidth) / 2, behavior: "smooth" });
+            if (scroll) {
+                const y = wrap.getBoundingClientRect().top + window.scrollY - 84;
+                if (window.scrollY > y - 10 || scroll === "force") {
+                    window.scrollTo({ top: y, behavior: reduceMotion ? "auto" : "smooth" });
+                }
+            }
+        }
+        tabs.forEach((t, i) => t.addEventListener("click", () => activate(i, true)));
+        list.addEventListener("keydown", e => {
+            const cur = tabs.findIndex(t => t.getAttribute("aria-selected") === "true");
+            let n = null;
+            if (e.key === "ArrowRight") n = (cur + 1) % tabs.length;
+            if (e.key === "ArrowLeft") n = (cur - 1 + tabs.length) % tabs.length;
+            if (n !== null) { e.preventDefault(); activate(n, false); tabs[n].focus(); }
+        });
+        body.addEventListener("click", e => {
+            const b = e.target.closest("[data-go]");
+            if (b) activate(Number(b.dataset.go), "force");
+        });
+        activate(0, false);
+    }
+
+    const secC = document.getElementById("selected");
+    if (secC) { nestExtras(secC); makeTabs(secC, ".career-compact-section", "c"); }
+
+    const secD = document.getElementById("future");
+    if (secD) {
+        nestExtras(secD);
+        makeTabs(secD, ".future-development, .future-readiness", "d",
+                 ["Artificial Intelligence", "Zero Trust Security", "Skills to Strengthen"]);
+    }
+
     /* ---------- SCROLL REVEAL ---------- */
     const revealEls = document.querySelectorAll(".pg > section > *, .pg > .sec:not(.hero) .max > *");
     if ("IntersectionObserver" in window && !reduceMotion) {
@@ -273,7 +385,7 @@ document.addEventListener("DOMContentLoaded", () => {
     document.querySelectorAll(
         ".career-accordion-grid, .future-accordion-grid, .project-compact-grid, .reflection-grid"
     ).forEach(grid => {
-        const items = grid.querySelectorAll(":scope > details, :scope > article details");
+        const items = grid.querySelectorAll("details");
         if (items.length < 2) return;
         const wrap = document.createElement("div");
         wrap.className = "toolbar";
@@ -359,7 +471,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 const d2 = dx * dx + dy * dy;
                 if (d2 < LINK * LINK) {
                     const o = (1 - Math.sqrt(d2) / LINK) * 0.22;
-                    ctx.strokeStyle = "rgba(52,211,153," + o.toFixed(3) + ")";
+                    ctx.strokeStyle = "rgba(214,52,92," + o.toFixed(3) + ")";
                     ctx.lineWidth = 1;
                     ctx.beginPath(); ctx.moveTo(a.px, a.py); ctx.lineTo(b.px, b.py); ctx.stroke();
                 }
@@ -370,7 +482,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 const d2 = dx * dx + dy * dy;
                 if (d2 < (MOUSE_R * 1.5) * (MOUSE_R * 1.5)) {
                     const o = (1 - Math.sqrt(d2) / (MOUSE_R * 1.5)) * 0.5;
-                    ctx.strokeStyle = "rgba(110,231,183," + o.toFixed(3) + ")";
+                    ctx.strokeStyle = "rgba(255,120,150," + o.toFixed(3) + ")";
                     ctx.beginPath(); ctx.moveTo(a.px, a.py); ctx.lineTo(mouse.x, mouse.y); ctx.stroke();
                 }
             }
@@ -378,7 +490,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         // dots
         for (const n of nodes) {
-            ctx.fillStyle = "rgba(52,211,153," + (0.35 + n.z * 0.45).toFixed(2) + ")";
+            ctx.fillStyle = "rgba(214,52,92," + (0.35 + n.z * 0.45).toFixed(2) + ")";
             ctx.beginPath(); ctx.arc(n.px, n.py, n.r, 0, Math.PI * 2); ctx.fill();
         }
 
