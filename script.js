@@ -411,6 +411,169 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     });
 
+    /* ---------- EVIDENCE: sliders + popup viewer ---------- */
+    const evSliders = document.querySelectorAll("#evidence .ev-slider");
+    evSliders.forEach(slider => {
+        const track = slider.querySelector(".ev-track");
+        const slides = [...track.querySelectorAll(".ev-slide")];
+        const countEl = (slider.closest(".ev-sub") || slider.closest(".ev-group")).querySelector(".ev-count");
+        if (countEl) countEl.textContent = slides.length + (slides.length === 1 ? " item" : " items");
+
+        // controls row (counter + arrows)
+        const controls = document.createElement("div");
+        controls.className = "ev-controls";
+        controls.innerHTML = '<span class="ev-hint"></span><div class="ev-arrows">' +
+            '<button type="button" class="ev-arrow" data-dir="-1" aria-label="Previous">←</button>' +
+            '<button type="button" class="ev-arrow" data-dir="1" aria-label="Next">→</button></div>';
+        slider.insertBefore(controls, track);
+        const hint = controls.querySelector(".ev-hint");
+        const prev = controls.querySelector('[data-dir="-1"]');
+        const next = controls.querySelector('[data-dir="1"]');
+
+        function step() {
+            const s = slides[0];
+            return s ? s.getBoundingClientRect().width + 16 : 300;
+        }
+        function update() {
+            const max = track.scrollWidth - track.clientWidth;
+            const scrollable = max > 4;
+            slider.classList.toggle("no-scroll", !scrollable);
+            prev.disabled = track.scrollLeft <= 4;
+            next.disabled = track.scrollLeft >= max - 4;
+            const per = Math.max(1, Math.floor(track.clientWidth / step()));
+            const first = Math.min(slides.length - 1, Math.round(track.scrollLeft / step()));
+            const last = Math.min(slides.length, first + per);
+            hint.textContent = scrollable
+                ? (first + 1) + (last > first + 1 ? "–" + last : "") + " / " + slides.length + "  ·  swipe or drag"
+                : "";
+        }
+        controls.addEventListener("click", e => {
+            const b = e.target.closest(".ev-arrow");
+            if (!b) return;
+            track.scrollBy({ left: Number(b.dataset.dir) * step() * Math.max(1, Math.floor(track.clientWidth / step()) - 0), behavior: reduceMotion ? "auto" : "smooth" });
+        });
+        track.addEventListener("scroll", () => requestAnimationFrame(update), { passive: true });
+        window.addEventListener("resize", update);
+
+        // mouse drag to scroll
+        let down = false, sx = 0, sl = 0;
+        track._dragged = false;
+        track.addEventListener("pointerdown", e => {
+            if (e.pointerType !== "mouse" || e.button !== 0) return;
+            down = true; sx = e.clientX; sl = track.scrollLeft; track._dragged = false;
+        });
+        window.addEventListener("pointermove", e => {
+            if (!down) return;
+            const dx = e.clientX - sx;
+            if (Math.abs(dx) > 6) { track._dragged = true; track.classList.add("dragging"); }
+            if (track._dragged) track.scrollLeft = sl - dx;
+        });
+        window.addEventListener("pointerup", () => {
+            if (!down) return;
+            down = false; track.classList.remove("dragging");
+            setTimeout(() => { track._dragged = false; }, 0);
+        });
+        update();
+        setTimeout(update, 400);
+    });
+
+    // popup viewer
+    const modal = document.createElement("div");
+    modal.className = "ev-modal";
+    modal.hidden = true;
+    modal.setAttribute("role", "dialog");
+    modal.setAttribute("aria-modal", "true");
+    modal.setAttribute("aria-label", "Evidence viewer");
+    modal.innerHTML =
+        '<div class="ev-backdrop" data-close></div>' +
+        '<div class="ev-dialog">' +
+          '<button type="button" class="ev-close" data-close aria-label="Close">×</button>' +
+          '<div class="ev-media"></div>' +
+          '<div class="ev-info"><div class="ev-chips"></div><h3 class="ev-title"></h3>' +
+            '<p class="ev-subline"></p><p class="ev-desc"></p>' +
+            '<a class="ev-full" target="_blank" rel="noopener">Open full size ↗</a></div>' +
+          '<div class="ev-foot"><button type="button" class="c-btn" data-step="-1">← Previous</button>' +
+            '<span class="ev-pos"></span><button type="button" class="c-btn" data-step="1">Next →</button></div>' +
+        '</div>';
+    document.body.appendChild(modal);
+    const mMedia = modal.querySelector(".ev-media"), mChips = modal.querySelector(".ev-chips"),
+          mTitle = modal.querySelector(".ev-title"), mSub = modal.querySelector(".ev-subline"),
+          mDesc = modal.querySelector(".ev-desc"), mFull = modal.querySelector(".ev-full"),
+          mPos = modal.querySelector(".ev-pos"), mPrev = modal.querySelector('[data-step="-1"]'),
+          mNext = modal.querySelector('[data-step="1"]');
+    let list = [], idx = 0, opener = null;
+
+    function render() {
+        const sl = list[idx];
+        const img = sl.querySelector(".ev-thumb img");
+        const ph = sl.querySelector(".ev-ph");
+        mMedia.innerHTML = "";
+        if (img) {
+            const big = document.createElement("img");
+            big.src = img.getAttribute("src"); big.alt = sl.querySelector("h4").textContent;
+            mMedia.appendChild(big);
+            mFull.href = img.getAttribute("src"); mFull.hidden = false;
+        } else {
+            const box = document.createElement("div");
+            box.className = "ev-ph";
+            box.innerHTML = ph ? ph.innerHTML.replace("+ Add photo", "Photo not added yet") : "Photo not added yet";
+            mMedia.appendChild(box);
+            mFull.hidden = true;
+        }
+        const group = sl.closest(".ev-group").querySelector(".ev-group-head h3").textContent;
+        const subEl = sl.closest(".ev-sub");
+        const subName = subEl ? subEl.querySelector(".ev-sub-head h4").textContent : "";
+        const meta = sl.querySelector(".ev-meta");
+        mChips.innerHTML = "";
+        [group, subName, meta && meta.textContent].filter(Boolean).forEach(t => {
+            const c = document.createElement("span"); c.textContent = t; mChips.appendChild(c);
+        });
+        mTitle.textContent = sl.querySelector("h4").textContent;
+        const p = sl.querySelector(".ev-body p");
+        mSub.textContent = p ? p.textContent : ""; mSub.hidden = !p;
+        mDesc.textContent = sl.dataset.desc || ""; mDesc.hidden = !sl.dataset.desc;
+        mPos.textContent = (subName || group) + " · " + (idx + 1) + " of " + list.length;
+        mPrev.disabled = idx === 0; mNext.disabled = idx === list.length - 1;
+    }
+    function openModal(slide) {
+        list = [...slide.closest(".ev-track").querySelectorAll(".ev-slide")];
+        idx = list.indexOf(slide);
+        opener = slide.querySelector(".ev-open");
+        render();
+        modal.hidden = false;
+        document.documentElement.style.overflow = "hidden";
+        modal.querySelector(".ev-close").focus();
+    }
+    function closeModal() {
+        modal.hidden = true;
+        document.documentElement.style.overflow = "";
+        if (opener) opener.focus();
+    }
+    function go(d) {
+        const n = idx + d;
+        if (n < 0 || n >= list.length) return;
+        idx = n; render();
+        list[idx].scrollIntoView({ behavior: "smooth", inline: "nearest", block: "nearest" });
+    }
+    document.querySelectorAll("#evidence .ev-track").forEach(track => {
+        track.addEventListener("click", e => {
+            if (track._dragged) return;
+            const slide = e.target.closest(".ev-slide");
+            if (slide) openModal(slide);
+        });
+    });
+    modal.addEventListener("click", e => {
+        if (e.target.closest("[data-close]")) return closeModal();
+        const b = e.target.closest("[data-step]");
+        if (b) go(Number(b.dataset.step));
+    });
+    document.addEventListener("keydown", e => {
+        if (modal.hidden) return;
+        if (e.key === "Escape") closeModal();
+        if (e.key === "ArrowLeft") go(-1);
+        if (e.key === "ArrowRight") go(1);
+    });
+
     /* ---------- INTERACTIVE BACKGROUND (particle network) ---------- */
     const canvas = document.getElementById("bg");
     const ctx = canvas.getContext("2d");
