@@ -477,6 +477,14 @@ document.addEventListener("DOMContentLoaded", () => {
         setTimeout(update, 400);
     });
 
+    // video thumbnails: play a muted preview on hover
+    document.querySelectorAll("#evidence .ev-slide").forEach(sl => {
+        const v = sl.querySelector(".ev-thumb video");
+        if (!v) return;
+        sl.addEventListener("mouseenter", () => { v.play().catch(() => {}); });
+        sl.addEventListener("mouseleave", () => { v.pause(); v.currentTime = 0.1; });
+    });
+
     // popup viewer
     const modal = document.createElement("div");
     modal.className = "ev-modal";
@@ -491,7 +499,9 @@ document.addEventListener("DOMContentLoaded", () => {
           '<div class="ev-media"></div>' +
           '<div class="ev-info"><div class="ev-chips"></div><h3 class="ev-title"></h3>' +
             '<p class="ev-subline"></p><p class="ev-desc"></p>' +
-            '<a class="ev-full" target="_blank" rel="noopener">Open full size ↗</a></div>' +
+            '<a class="ev-full" target="_blank" rel="noopener">Open full size ↗</a>' +
+            '<ul class="ev-points"></ul>' +
+            '<div class="ev-fit"><b>Why it fits me</b><p></p></div><p class="ev-checked"></p></div>' +
           '<div class="ev-foot"><button type="button" class="c-btn" data-step="-1">← Previous</button>' +
             '<span class="ev-pos"></span><button type="button" class="c-btn" data-step="1">Next →</button></div>' +
         '</div>';
@@ -499,6 +509,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const mMedia = modal.querySelector(".ev-media"), mChips = modal.querySelector(".ev-chips"),
           mTitle = modal.querySelector(".ev-title"), mSub = modal.querySelector(".ev-subline"),
           mDesc = modal.querySelector(".ev-desc"), mFull = modal.querySelector(".ev-full"),
+          mPoints = modal.querySelector(".ev-points"), mFit = modal.querySelector(".ev-fit"),
+          mChecked = modal.querySelector(".ev-checked"),
           mPos = modal.querySelector(".ev-pos"), mPrev = modal.querySelector('[data-step="-1"]'),
           mNext = modal.querySelector('[data-step="1"]');
     let list = [], idx = 0, opener = null;
@@ -506,20 +518,40 @@ document.addEventListener("DOMContentLoaded", () => {
     function render() {
         const sl = list[idx];
         const img = sl.querySelector(".ev-thumb img");
+        const vid = sl.querySelector(".ev-thumb video");
         const ph = sl.querySelector(".ev-ph");
+        mMedia.querySelectorAll("video").forEach(v => v.pause());
         mMedia.innerHTML = "";
-        if (img) {
+        if (vid) {
+            const v = document.createElement("video");
+            v.src = vid.getAttribute("src").split("#")[0];
+            if (vid.getAttribute("poster")) v.poster = vid.getAttribute("poster");
+            v.controls = true; v.autoplay = true; v.playsInline = true;
+            v.setAttribute("playsinline", "");
+            mMedia.appendChild(v);
+            mFull.hidden = true;
+        } else if (img) {
             const big = document.createElement("img");
-            big.src = img.getAttribute("src"); big.alt = sl.querySelector("h4").textContent;
+            big.alt = sl.querySelector("h4").textContent;
+            big.onerror = () => {            // file missing: fall back to the placeholder box
+                mMedia.innerHTML = "";
+                const box = document.createElement("div");
+                box.className = "ev-ph";
+                box.innerHTML = '<span>Not added yet</span><small>' + img.getAttribute("src") + '</small>';
+                mMedia.appendChild(box);
+                if (!sl.dataset.link) mFull.hidden = true;
+            };
+            big.src = img.getAttribute("src");
             mMedia.appendChild(big);
-            mFull.href = img.getAttribute("src"); mFull.hidden = false;
+            mFull.href = img.getAttribute("src"); mFull.textContent = "Open full size ↗"; mFull.hidden = false;
         } else {
             const box = document.createElement("div");
             box.className = "ev-ph";
-            box.innerHTML = ph ? ph.innerHTML.replace("+ Add photo", "Photo not added yet") : "Photo not added yet";
+            box.innerHTML = ph ? ph.innerHTML.replace(/\+ Add [^<]*/, "Not added yet") : "Not added yet";
             mMedia.appendChild(box);
             mFull.hidden = true;
         }
+
         const group = sl.closest(".ev-group").querySelector(".ev-group-head h3").textContent;
         const subEl = sl.closest(".ev-sub");
         const subName = subEl ? subEl.querySelector(".ev-sub-head h4").textContent : "";
@@ -532,6 +564,17 @@ document.addEventListener("DOMContentLoaded", () => {
         const p = sl.querySelector(".ev-body p");
         mSub.textContent = p ? p.textContent : ""; mSub.hidden = !p;
         mDesc.textContent = sl.dataset.desc || ""; mDesc.hidden = !sl.dataset.desc;
+        const pts = (sl.dataset.points || "").split("|").filter(Boolean);
+        mPoints.innerHTML = "";
+        pts.forEach(t => { const li = document.createElement("li"); li.textContent = t; mPoints.appendChild(li); });
+        mPoints.hidden = !pts.length;
+        mFit.hidden = !sl.dataset.fit; mFit.querySelector("p").textContent = sl.dataset.fit || "";
+        mChecked.textContent = sl.dataset.checked ? "Checked on " + sl.dataset.checked : ""; mChecked.hidden = !sl.dataset.checked;
+        if (sl.dataset.link) {
+            mFull.href = sl.dataset.link;
+            mFull.textContent = sl.dataset.linklabel || "View original ↗";
+            mFull.hidden = false;
+        }
         mPos.textContent = (subName || group) + " · " + (idx + 1) + " of " + list.length;
         mPrev.disabled = idx === 0; mNext.disabled = idx === list.length - 1;
     }
@@ -545,6 +588,8 @@ document.addEventListener("DOMContentLoaded", () => {
         modal.querySelector(".ev-close").focus();
     }
     function closeModal() {
+        mMedia.querySelectorAll("video").forEach(v => v.pause());
+        mMedia.innerHTML = "";
         modal.hidden = true;
         document.documentElement.style.overflow = "";
         if (opener) opener.focus();
